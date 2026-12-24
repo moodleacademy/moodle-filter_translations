@@ -30,6 +30,17 @@ Since the filter makes database calls and, if Google Translate is enabled, web s
 # To Use it #
 Users with the 'filter/translations:edittranslations' capability will see an icon in the top right hand corner of the screen to enable the translator view of the course. At this point all translatable text will have an icon injected next to it to allow it to be translated.
 
+# Exporting questions #
+The course export includes questions from the course's question banks and quizzes: question text, answers, feedback, hints and matching prompts. Only text with a translation hash is exported. Users get questions from the question banks they can open and the quizzes they can preview, which by default includes non-editing teachers.
+
+The export leaves out:
+
+* Question text with placeholders, in embedded answers (Cloze), select missing words, drag and drop into text and calculated questions. A translation would replace the answer fields or numbers.
+* Plain text that can't have a translation hash, such as the choices in drag and drop and select missing words questions, and the answers in matching questions.
+* Text with embedded images or files, because the links would be broken after import.
+* Questions that a quiz uses from another course's question bank. Export that course to translate them.
+* Drafts, and deleted questions that are no longer used.
+
 # Scheduled tasks #
 There are a number of scheduled tasks that can be enabled, if needed. These scheduled tasks are disabled by default and should only be enabled if content translation is to be applied to the whole site.
 
