@@ -66,6 +66,7 @@ if (isset($cm)) {
 $PAGE->set_url($url);
 $PAGE->set_title($title);
 $PAGE->set_heading($title);
+$PAGE->set_show_navigation_footer(false);
 
 $persistent = null;
 if (empty($id)) {

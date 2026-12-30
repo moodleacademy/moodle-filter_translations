@@ -99,6 +99,7 @@ if ($download) {
     // Only print headers if not asked to download data.
     $PAGE->set_title($title);
     $PAGE->set_heading($title);
+    $PAGE->set_show_navigation_footer(false);
     echo $OUTPUT->header();
 
     echo $form->render();
