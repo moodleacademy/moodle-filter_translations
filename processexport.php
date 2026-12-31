@@ -51,8 +51,8 @@ if ($form->is_cancelled()) {
     redirect($CFG->wwwroot);
 }
 
-if ($courseid <= SITEID) {
-    // Cannot export site-level details.
+if ($courseid <= SITEID || empty($targetlanguage)) {
+    // Cannot export site-level details, or without a language.
     redirect($CFG->wwwroot);
 }
 
@@ -333,86 +333,11 @@ foreach ($blocksrs as $block) {
 $blocksrs->close();
 
 // Questions.
-// Get all question categories, based on course context.
-$catrs = $DB->get_recordset('question_categories', ['contextid' => $coursecontext->id, 'parent' => 0]);
-
-foreach ($catrs as $cat) {
-    // TODO: When question bank is empty, get_questions_category() is undefined error is produced.
-    $questions = function_exists('get_questions_category') ? get_questions_category($cat, true, true, true, true) : [];
-
-    foreach ($questions as $q) {
-        // Question text.
-        // Use text as is. Do not replace url placeholders.
-        // TODO: In the future, we will always use url placeholders, instead of actual urls.
-        $text = $q->questiontext;
-
-        $foundhash = $filter->findandremovehash($text); // May or may not have a translation hash.
-
-        if (!empty($foundhash) && !array_key_exists($foundhash, $alltranslations)) {
-            $exportdata[] = [$foundhash, $text, '', $targetlanguage, $coursecontext->id];
-        }
-
-        // General feedback.
-        if (!empty($q->generalfeedback)) {
-            $text = $q->generalfeedback;
-            $foundhash = $filter->findandremovehash($text); // May or may not have a translation hash.
-
-            if (!empty($foundhash) && !array_key_exists($foundhash, $alltranslations)) {
-                $exportdata[] = [$foundhash, $text, '', $targetlanguage, $coursecontext->id];
-            }
-        }
-
-
-        // Combined feedback.
-        $fields = array('correctfeedback', 'partiallycorrectfeedback', 'incorrectfeedback');
-        foreach ($fields as $field) {
-            if (isset($q->options->$field) && !empty($q->options->$field)) {
-                $text = $q->options->$field;
-                $foundhash = $filter->findandremovehash($text); // May or may not have a translation hash.
-
-                if (!empty($foundhash) && !array_key_exists($foundhash, $alltranslations)) {
-                    $exportdata[] = [$foundhash, $text, '', $targetlanguage, $coursecontext->id];
-                }
-            }
-        }
-
-        if (isset($q->options->answers)) {
-            foreach ($q->options->answers as $answer) {
-                // Answers.
-                $text = $answer->answer;
-                $foundhash = $filter->findandremovehash($text); // May or may not have a translation hash.
-
-                if (!empty($foundhash) && !array_key_exists($foundhash, $alltranslations)) {
-                    $exportdata[] = [$foundhash, $text, '', $targetlanguage, $coursecontext->id];
-                }
-
-                // Feedback.
-                if (!empty($answer->feedback)) {
-                    $text = $answer->feedback;
-                    $foundhash = $filter->findandremovehash($text); // May or may not have a translation hash.
-
-                    if (!empty($foundhash) && !array_key_exists($foundhash, $alltranslations)) {
-                        $exportdata[] = [$foundhash, $text, '', $targetlanguage, $coursecontext->id];
-                    }
-                }
-            }
-        }
-
-
-
-        // Hints.
-        foreach ($q->hints as $hint) {
-            $text = $hint->hint;
-            $foundhash = $filter->findandremovehash($text); // May or may not have a translation hash.
-
-            if (!empty($foundhash) && !array_key_exists($foundhash, $alltranslations)) {
-                $exportdata[] = [$foundhash, $text, '', $targetlanguage, $coursecontext->id];
-            }
-        }
-    }
-}
-
-$catrs->close();
+core_php_time_limit::raise();
+$exportdata = array_merge(
+    $exportdata,
+    \filter_translations\question_exporter::get_rows($course, $targetlanguage, $alltranslations, $filter),
+);
 
 $downloadfilename = clean_filename("translations-course-{$course->id}");
 $delimiter = 'comma';
