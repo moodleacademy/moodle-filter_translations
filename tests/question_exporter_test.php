@@ -229,7 +229,7 @@ final class question_exporter_test extends \advanced_testcase {
         $this->assertSame([md5('First version')], array_keys($this->export($course)));
     }
 
-    public function test_exports_different_texts_that_share_a_hash(): void {
+    public function test_exports_one_row_for_a_duplicated_question_with_different_text(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
@@ -241,7 +241,72 @@ final class question_exporter_test extends \advanced_testcase {
 
         $filter = new text_filter(\context_system::instance(), []);
         $rows = question_exporter::get_rows($course, 'de', [], $filter);
-        $this->assertSame(['<p>Capital of France?</p>', '<p>Capital of Spain?</p>'], array_column($rows, 1));
+        $this->assertSame(['<p>Capital of France?</p>'], array_column($rows, 1));
+    }
+
+    public function test_exports_the_newest_text_of_versions_that_share_a_hash(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/quiz/locallib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $bank = $this->getDataGenerator()->create_module('qbank', ['course' => $course->id]);
+        $quiz = $this->getDataGenerator()->create_module('quiz', ['course' => $course->id]);
+        $text = $this->hashed('Old wording');
+        $question = $this->create_question($bank, 'Replaced', ['questiontext' => $text]);
+        quiz_add_quiz_question($question->id, $quiz);
+        $DB->set_field('question_references', 'version', 1, ['component' => 'mod_quiz', 'questionarea' => 'slot']);
+        $text['text'] = str_replace('Old', 'New', $text['text']);
+        $this->getDataGenerator()->get_plugin_generator('core_question')
+            ->update_question($question, null, ['questiontext' => $text]);
+
+        $filter = new text_filter(\context_system::instance(), []);
+        $rows = question_exporter::get_rows($course, 'de', [], $filter);
+        $this->assertSame(['<p>New wording</p>'], array_column($rows, 1));
+    }
+
+    /**
+     * Test that a hash is left out if a translation would break any of the texts that share it.
+     *
+     * @param bool $imagefirst whether the text with an image is found first
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('image_order_provider')]
+    public function test_leaves_out_a_hash_shared_with_text_that_cannot_be_translated(bool $imagefirst): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $bank = $this->getDataGenerator()->create_module('qbank', ['course' => $course->id]);
+        $plain = $this->hashed('Name this city');
+        $image = $plain;
+        $image['text'] .= '<img src="@@PLUGINFILE@@/city.png" alt="City">';
+        foreach ($imagefirst ? [$image, $plain] : [$plain, $image] as $text) {
+            $this->create_question($bank, 'Replaced', ['questiontext' => $text]);
+        }
+        $this->create_question($bank, 'Other question');
+
+        $this->assertSame([md5('Other question')], array_keys($this->export($course)));
+    }
+
+    /**
+     * The order in which the texts are found.
+     *
+     * @return array[]
+     */
+    public static function image_order_provider(): array {
+        return [
+            'Text with an image first' => ['imagefirst' => true],
+            'Text with an image last' => ['imagefirst' => false],
+        ];
+    }
+
+    public function test_exports_maths_in_questions_without_placeholders(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $bank = $this->getDataGenerator()->create_module('qbank', ['course' => $course->id]);
+        $this->create_question($bank, 'What is \(\frac{1}{2}\) of 10?');
+
+        $this->assertSame([md5('What is \(\frac{1}{2}\) of 10?')], array_keys($this->export($course)));
     }
 
     /**
@@ -349,6 +414,7 @@ final class question_exporter_test extends \advanced_testcase {
             'Select missing words' => ['qtype' => 'gapselect', 'which' => 'missingchoiceno', 'text' => 'The [[1]] sat'],
             'Drag and drop into text' => ['qtype' => 'ddwtos', 'which' => 'fox', 'text' => 'The [[1]] brown'],
             'Calculated' => ['qtype' => 'calculated', 'which' => 'sum', 'text' => 'What is {a} + {b}?'],
+            'Calculated with maths' => ['qtype' => 'calculated', 'which' => 'sum', 'text' => 'Use \(\frac{1}{2}\)'],
             'Calculated simple' => ['qtype' => 'calculatedsimple', 'which' => 'sumwithvariants', 'text' => 'What is {a} + {b}?'],
             'Calculated multichoice' => ['qtype' => 'calculatedmulti', 'which' => 'singleresponse', 'text' => 'It is {={a}+{b}}'],
         ];

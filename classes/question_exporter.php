@@ -47,7 +47,7 @@ class question_exporter {
     ];
 
     /**
-     * Get an export row for each untranslated text in the course's question banks and quizzes.
+     * Get an export row for each untranslated hash in the course's question banks and quizzes.
      *
      * @param \stdClass $course
      * @param string $targetlanguage
@@ -58,22 +58,26 @@ class question_exporter {
     public static function get_rows(\stdClass $course, string $targetlanguage, array $translated, text_filter $filter): array {
         $coursecontextid = \context_course::instance($course->id)->id;
         $rows = [];
+        $excluded = [];
         foreach (self::get_question_ids(self::get_context_ids($course)) as $questionid) {
             $question = self::load_question($questionid);
             if (!$question) {
                 continue;
             }
             foreach (self::get_texts($question) as $text) {
-                if (!self::can_be_translated($question->qtype, $text)) {
+                $hash = $filter->findandremovehash($text);
+                if (empty($hash) || trim($text) === '' || array_key_exists($hash, $translated)) {
                     continue;
                 }
-                $hash = $filter->findandremovehash($text);
-                if (!empty($hash) && trim($text) !== '' && !array_key_exists($hash, $translated)) {
-                    $rows[$hash . $text] ??= [$hash, $text, '', $targetlanguage, $coursecontextid];
+                if (!self::can_be_translated($question->qtype, $text)) {
+                    $excluded[$hash] = true;
                 }
+                // Only one translation can be imported for each hash. The newest version of a question comes first.
+                $rows[$hash] ??= [$hash, $text, '', $targetlanguage, $coursecontextid];
             }
         }
-        return array_values($rows);
+        // A translation is shown for every text with the same hash, so it must be safe for all of them.
+        return array_values(array_diff_key($rows, $excluded));
     }
 
     /**

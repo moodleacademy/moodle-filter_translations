@@ -33,11 +33,15 @@ Users with the 'filter/translations:edittranslations' capability will see an ico
 # Exporting questions #
 The course export includes questions from the course's question banks and quizzes: question text, answers, feedback, hints and matching prompts. Only text with a translation hash is exported. Users get questions from the question banks they can open and the quizzes they can preview, which by default includes non-editing teachers.
 
+Questions that share a translation hash, such as a duplicated question, share one translation. Only the first text found is exported, from the newest version of that question.
+
 The export leaves out:
 
 * Question text with placeholders, in embedded answers (Cloze), select missing words, drag and drop into text and calculated questions. A translation would replace the answer fields or numbers.
+* Maths in calculated questions and add-on question types, if the LaTeX has curly braces, such as `\frac{1}{2}`. Maths in other question types is exported. Put this filter above MathJax in the filter order, so that translated maths is displayed correctly.
 * Plain text that can't have a translation hash, such as the choices in drag and drop and select missing words questions, and the answers in matching questions.
 * Text with embedded images or files, because the links would be broken after import.
+* Text that shares a translation hash with any of the text above, because both would show the same translation.
 * Questions that a quiz uses from another course's question bank. Export that course to translate them.
 * Drafts, and deleted questions that are no longer used.
 
